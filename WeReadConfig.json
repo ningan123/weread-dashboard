@@ -1,0 +1,5 @@
+{
+  "apiKey": "xxx",
+  "gateway": "https://i.weread.qq.com/api/agent/gateway",
+  "skillVersion": "1.0.4"
+}

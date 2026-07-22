@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>微信读书 · 阅读统计</title>
+  <style>
+    /* ─── CSS Variables (dataviz palette) ─── */
+    .viz-root {
+      color-scheme: light;
+      --surface-1:      #fcfcfb;
+      --surface-2:      #f3f3f0;
+      --page-plane:     #f9f9f7;
+      --text-primary:   #0b0b0b;
+      --text-secondary: #52514e;
+      --text-muted:     #898781;
+      --gridline:       #e1e0d9;
+      --baseline:       #c3c2b7;
+      --border:         rgba(11,11,11,0.10);
+      --series-1:       #2a78d6;
+      --series-2:       #008300;
+      --series-3:       #e87ba4;
+      --series-4:       #eda100;
+      --series-5:       #1baf7a;
+      --series-6:       #eb6834;
+      --series-7:       #4a3aa7;
+      --series-8:       #e34948;
+      --seq-100:        #cde2fb;
+      --seq-200:        #9ec5f4;
+      --seq-300:        #6da7ec;
+      --seq-400:        #3987e5;
+      --seq-500:        #256abf;
+      --seq-600:        #184f95;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:where(:not([data-theme="light"])) .viz-root {
+        color-scheme: dark;
+        --surface-1:      #1a1a19;
+        --surface-2:      #242423;
+        --page-plane:     #0d0d0d;
+        --text-primary:   #ffffff;
+        --text-secondary: #c3c2b7;
+        --text-muted:     #898781;
+        --gridline:       #2c2c2a;
+        --baseline:       #383835;
+        --border:         rgba(255,255,255,0.10);
+        --series-1:       #3987e5;
+        --series-2:       #008300;
+        --series-3:       #d55181;
+        --series-4:       #c98500;
+        --series-5:       #199e70;
+        --series-6:       #d95926;
+        --series-7:       #9085e9;
+        --series-8:       #e66767;
+        --seq-100:        #1c3a5e;
+        --seq-200:        #1c4e7e;
+        --seq-300:        #2a6aaa;
+        --seq-400:        #3987e5;
+        --seq-500:        #5a9ee9;
+        --seq-600:        #7db4ed;
+      }
+    }
+    :root[data-theme="dark"] .viz-root {
+      color-scheme: dark;
+      --surface-1:      #1a1a19;
+      --surface-2:      #242423;
+      --page-plane:     #0d0d0d;
+      --text-primary:   #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted:     #898781;
+      --gridline:       #2c2c2a;
+      --baseline:       #383835;
+      --border:         rgba(255,255,255,0.10);
+      --series-1:       #3987e5;
+      --series-2:       #008300;
+      --series-3:       #d55181;
+      --series-4:       #c98500;
+      --series-5:       #199e70;
+      --series-6:       #d95926;
+      --series-7:       #9085e9;
+      --series-8:       #e66767;
+      --seq-100:        #1c3a5e;
+      --seq-200:        #1c4e7e;
+      --seq-300:        #2a6aaa;
+      --seq-400:        #3987e5;
+      --seq-500:        #5a9ee9;
+      --seq-600:        #7db4ed;
+    }
+
+    /* ─── Reset & Base ─── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    .viz-root {
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--page-plane);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    /* ─── Layout ─── */
+    .app-container { max-width: 1120px; margin: 0 auto; padding: 24px 20px 60px; }
+
+    /* ─── Header ─── */
+    .app-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 0; margin-bottom: 24px; border-bottom: 1px solid var(--baseline);
+    }
+    .app-header h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+    .app-header h1 span { color: var(--series-1); }
+    .header-actions { display: flex; gap: 10px; align-items: center; }
+
+    /* ─── Buttons ─── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 18px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface-1); color: var(--text-primary);
+      font-size: 14px; font-weight: 500; cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    .btn:hover { background: var(--surface-2); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--series-1); color: #fff; border-color: var(--series-1);
+    }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-primary:disabled { opacity: 0.5; }
+
+    /* ─── Stat Tiles (KPI Row) ─── */
+    .kpi-row {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px; margin-bottom: 24px;
+    }
+    .stat-tile {
+      background: var(--surface-1); border: 1px solid var(--border);
+      border-radius: 10px; padding: 18px 20px;
+    }
+    .stat-tile-label {
+      font-size: 12px; font-weight: 500; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px;
+    }
+    .stat-tile-value {
+      font-size: 32px; font-weight: 700; line-height: 1.1;
+      font-variant-numeric: proportional-nums;
+    }
+    .stat-tile-delta {
+      font-size: 12px; color: var(--text-muted); margin-top: 4px;
+    }
+
+    /* ─── Chart Card ─── */
+    .chart-card {
+      background: var(--surface-1); border: 1px solid var(--border);
+      border-radius: 10px; padding: 20px; margin-bottom: 20px;
+    }
+    .chart-card-title {
+      font-size: 15px; font-weight: 600; margin-bottom: 16px;
+      color: var(--text-primary);
+    }
+    .chart-card svg { width: 100%; display: block; }
+
+    /* ─── Two-column layout ─── */
+    .charts-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+    }
+    @media (max-width: 720px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ─── Tooltip ─── */
+    .tooltip {
+      position: fixed; pointer-events: none; z-index: 100;
+      background: var(--surface-1); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 14px; font-size: 13px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+      opacity: 0; transition: opacity 0.12s;
+      max-width: 260px;
+    }
+    .tooltip.visible { opacity: 1; }
+    .tooltip-title { font-weight: 600; margin-bottom: 4px; }
+    .tooltip-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+    .tooltip-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .tooltip-val { font-weight: 600; margin-left: auto; font-variant-numeric: tabular-nums; }
+
+    /* ─── Year Tabs ─── */
+    .year-tabs {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;
+    }
+    .year-tab {
+      padding: 6px 14px; border-radius: 16px; border: 1px solid var(--border);
+      background: var(--surface-1); color: var(--text-secondary);
+      font-size: 13px; cursor: pointer; transition: all 0.15s;
+    }
+    .year-tab:hover { background: var(--surface-2); }
+    .year-tab.active {
+      background: var(--series-1); color: #fff; border-color: var(--series-1);
+    }
+    .year-tab-count {
+      font-size: 11px; opacity: 0.8; margin-left: 4px;
+    }
+
+    /* ─── Book List ─── */
+    .book-list { list-style: none; }
+    .book-item {
+      display: flex; align-items: center; gap: 14px;
+      padding: 12px 0; border-bottom: 1px solid var(--gridline);
+    }
+    .book-item:last-child { border-bottom: none; }
+    .book-cover {
+      width: 40px; height: 56px; border-radius: 3px; object-fit: cover;
+      flex-shrink: 0; background: var(--surface-2);
+    }
+    .book-info { flex: 1; min-width: 0; }
+    .book-title {
+      font-size: 14px; font-weight: 600; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    .book-author { font-size: 12px; color: var(--text-secondary); }
+    .book-meta { text-align: right; flex-shrink: 0; }
+    .book-time { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .book-date { font-size: 11px; color: var(--text-muted); }
+
+    /* ─── Legend ─── */
+    .legend {
+      display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px;
+      justify-content: center;
+    }
+    .legend-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-secondary); }
+    .legend-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+    /* ─── Empty State ─── */
+    .empty-state {
+      text-align: center; padding: 80px 20px;
+    }
+    .empty-state-icon { font-size: 48px; margin-bottom: 16px; }
+    .empty-state-text { font-size: 16px; color: var(--text-secondary); margin-bottom: 20px; }
+
+    /* ─── Loading spinner ─── */
+    .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--series-1); border-radius: 50%; animation: spin 0.6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ─── Sync time ─── */
+    .sync-info { font-size: 12px; color: var(--text-muted); }
+
+    /* ─── Theme toggle ─── */
+    .theme-toggle { background: none; border: none; font-size: 18px; cursor: pointer; padding: 4px; }
+
+    /* ─── Axis text ─── */
+    .axis-text { fill: var(--text-muted); font-size: 11px; }
+    .axis-label { fill: var(--text-secondary); font-size: 12px; font-weight: 500; }
+
+    /* ─── View Toggle ─── */
+    .view-toggle {
+      display: flex; gap: 4px; margin-bottom: 16px;
+    }
+    .view-btn {
+      padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--surface-1); color: var(--text-secondary);
+      font-size: 13px; cursor: pointer; transition: all 0.15s;
+    }
+    .view-btn:hover { background: var(--surface-2); }
+    .view-btn.active {
+      background: var(--series-1); color: #fff; border-color: var(--series-1);
+    }
+
+    /* ─── Book Grid View ─── */
+    .book-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+      gap: 10px;
+    }
+    .book-grid-item {
+      display: flex; flex-direction: column; align-items: center;
+      cursor: pointer;
+    }
+    .book-grid-cover {
+      width: 70px; height: 98px; border-radius: 4px; object-fit: cover;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+      transition: transform 0.15s;
+    }
+    .book-grid-cover:hover { transform: scale(1.05); }
+    .book-grid-title {
+      font-size: 11px; color: var(--text-secondary); margin-top: 6px;
+      text-align: center; max-width: 80px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* ─── Year Timeline ─── */
+    .year-timeline { margin-bottom: 24px; }
+    .year-row {
+      display: flex; align-items: stretch; gap: 16px;
+      margin-bottom: 12px; padding: 14px;
+      background: var(--surface-1); border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .year-row:hover { border-color: var(--series-1); }
+    .year-row-sidebar {
+      width: 140px; flex-shrink: 0;
+      display: flex; flex-direction: column; justify-content: center;
+      padding-right: 16px; border-right: 1px solid var(--gridline);
+    }
+    .year-row-label {
+      font-size: 20px; font-weight: 700; color: var(--series-1);
+      margin-bottom: 8px;
+    }
+    .year-row-stats { font-size: 12px; color: var(--text-secondary); }
+    .year-row-stat { display: flex; justify-content: space-between; padding: 2px 0; }
+    .year-row-books {
+      flex: 1; display: flex; gap: 8px; overflow-x: auto; padding: 4px 0;
+      scrollbar-width: thin;
+    }
+    .year-book-cover {
+      width: 50px; height: 70px; border-radius: 4px; object-fit: cover;
+      flex-shrink: 0; background: var(--surface-2); cursor: pointer;
+      transition: transform 0.15s;
+    }
+    .year-book-cover:hover { transform: scale(1.08); }
+    .year-book-tooltip {
+      position: absolute; z-index: 50;
+      background: var(--surface-1); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; font-size: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      pointer-events: none; display: none; width: 180px;
+    }
+    .year-book-tooltip.show { display: block; }
+    .year-book-tooltip-title { font-weight: 600; margin-bottom: 4px; }
+    .year-book-tooltip-author { color: var(--text-secondary); margin-bottom: 4px; }
+    .year-book-tooltip-meta { color: var(--text-muted); font-size: 11px; }
+
+    /* ─── SVG hover ─── */
+    .bar-hover { transition: opacity 0.12s; cursor: pointer; }
+    .bar-hover:hover { opacity: 0.85; }
+  </style>
+</head>
+<body>
+<div class="viz-root" id="app">
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <h1>📚 <span>微信读书</span> · 阅读统计</h1>
+      <div class="header-actions">
+        <span class="sync-info" id="syncInfo"></span>
+        <button class="theme-toggle" id="themeToggle" title="切换主题">🌙</button>
+        <button class="btn btn-primary" id="syncBtn" onclick="handleSync()">
+          <span id="syncBtnText">📥 同步</span>
+        </button>
+        <!-- 下载按钮已移除；仅保留同步与筛选 -->
+        <div style="display:flex;gap:8px;align-items:center;margin-left:6px;">
+          <button class="btn" id="filterAllBtn" title="显示全部">全部</button>
+          <button class="btn" id="filterFinishedBtn" title="只看已读">已读</button>
+          <button class="btn" id="filterReadingBtn" title="只看在读">在读</button>
+          <button class="btn" id="filterUnreadBtn" title="只看未读">未读</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Empty state (shown before first sync) -->
+    <div class="empty-state" id="emptyState">
+      <div class="empty-state-icon">📖</div>
+      <div class="empty-state-text">尚未同步数据，点击右上角「📥 同步」从微信读书获取你的阅读记录</div>
+    </div>
+
+    <!-- Dashboard (hidden until data loaded) -->
+    <div id="dashboard" style="display:none">
+      <!-- Books Display (Timeline / Grid / List) -->
+      <div class="chart-card" style="margin-bottom: 20px">
+        <div class="chart-card-title" style="display:flex;align-items:center;justify-content:space-between;">
+          <span>📚 我的书架</span>
+          <div class="view-toggle" id="viewToggle">
+            <button class="view-btn active" data-view="timeline">横向滚动</button>
+            <button class="view-btn" data-view="grid-all">网格(全部)</button>
+            <button class="view-btn" data-view="grid-year">网格(按年份)</button>
+            <button class="view-btn" data-view="list">列表</button>
+          </div>
+        </div>
+        <!-- Timeline view -->
+        <div class="year-timeline" id="yearTimeline"></div>
+        <!-- Grid view (all or by year) -->
+        <div class="book-grid" id="bookGrid" style="display:none"></div>
+        <!-- List view -->
+        <div id="bookListView" style="display:none">
+          <div class="year-tabs" id="listYearTabs"></div>
+          <ul class="book-list" id="bookList"></ul>
+        </div>
+      </div>
+
+      <!-- KPI Row -->
+      <div class="kpi-row">
+        <div class="stat-tile">
+          <div class="stat-tile-label">已读完成</div>
+          <div class="stat-tile-value" id="kpiFinished">0</div>
+          <div class="stat-tile-delta">本</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-tile-label">正在阅读</div>
+          <div class="stat-tile-value" id="kpiReading">0</div>
+          <div class="stat-tile-delta">本</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-tile-label">总阅读时长</div>
+          <div class="stat-tile-value" id="kpiTotalTime">0</div>
+          <div class="stat-tile-delta">小时</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-tile-label">读书笔记</div>
+          <div class="stat-tile-value" id="kpiNotes">0</div>
+          <div class="stat-tile-delta">条</div>
+        </div>
+      </div>
+
+      <!-- Charts row 1 -->
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-card-title">分类阅读分布</div>
+          <svg id="chartCategory" viewBox="0 0 500 280"></svg>
+          <div class="legend" id="legendCategory"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-title">月度阅读时长趋势</div>
+          <svg id="chartTrend" viewBox="0 0 500 280"></svg>
+        </div>
+      </div>
+
+      <!-- Charts row 2 -->
+      <div class="charts-grid" style="margin-top: 20px">
+        <div class="chart-card">
+          <div class="chart-card-title">阅读时长 Top 10</div>
+          <svg id="chartTop10" viewBox="0 0 500 340"></svg>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-title">年度阅读量</div>
+          <svg id="chartYearly" viewBox="0 0 500 280"></svg>
+        </div>
+      </div>
+
+      <!-- KPI Row -->
+  <div class="tooltip" id="tooltip">
+    <div class="tooltip-title" id="tooltipTitle"></div>
+    <div id="tooltipBody"></div>
+  </div>
+</div>
+
+<script>
+// ─── Globals ───
+let bookData = null;
+let isDark = false;
+let selectedYear = "all"; // "all" or a specific year for list view
+let currentView = "timeline"; // "timeline", "grid-all", "grid-year", "list"
+let filterMode = 'all'; // 'all' | 'finished' | 'reading'
+
+// ─── Theme Toggle ───
+const themeToggle = document.getElementById("themeToggle");
+themeToggle.addEventListener("click", () => {
+  isDark = !isDark;
+  document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+  themeToggle.textContent = isDark ? "☀️" : "🌙";
+  if (bookData) renderDashboard(bookData);
+});
+
+// ─── View Toggle ───
+document.getElementById("viewToggle").addEventListener("click", (e) => {
+  if (e.target.classList.contains("view-btn")) {
+    currentView = e.target.dataset.view;
+    // Update active state
+    document.querySelectorAll(".view-btn").forEach(b => b.classList.remove("active"));
+    e.target.classList.add("active");
+    // Re-render
+    if (bookData) renderDashboard(bookData);
+  }
+});
+
+// ─── Sync ───
+async function handleSync() {
+  const btn = document.getElementById("syncBtn");
+  const btnText = document.getElementById("syncBtnText");
+  btn.disabled = true;
+  btnText.innerHTML = '<span class="spinner"></span> 同步中…';
+
+  try {
+    const resp = await fetch("/api/sync", { method: "POST" });
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error);
+
+    // 服务端已将文件写入项目目录，直接渲染最新数据（不弹出浏览器下载对话）
+    bookData = data;
+    document.getElementById("emptyState").style.display = "none";
+    document.getElementById("dashboard").style.display = "block";
+    renderDashboard(data);
+    updateSyncInfo(data.syncedAt);
+  } catch (err) {
+    alert("同步失败: " + err.message);
+  } finally {
+    btn.disabled = false;
+    btnText.textContent = "📥 同步";
+    updateFilterButtons();
+  }
+}
+
+// 过滤按钮逻辑
+function updateFilterButtons() {
+  const all = document.getElementById('filterAllBtn');
+  const fin = document.getElementById('filterFinishedBtn');
+  const read = document.getElementById('filterReadingBtn');
+  const unreadBtn = document.getElementById('filterUnreadBtn');
+  [all, fin, read, unreadBtn].forEach(b => b.classList.remove('btn-primary'));
+  if (filterMode === 'all') all.classList.add('btn-primary');
+  else if (filterMode === 'finished') fin.classList.add('btn-primary');
+  else if (filterMode === 'reading') read.classList.add('btn-primary');
+  else if (filterMode === 'unread') unreadBtn.classList.add('btn-primary');
+}
+
+document.getElementById('filterAllBtn').addEventListener('click', () => {
+  filterMode = 'all';
+  if (bookData) renderDashboard(bookData);
+  updateFilterButtons();
+});
+document.getElementById('filterFinishedBtn').addEventListener('click', () => {
+  filterMode = 'finished';
+  if (bookData) renderDashboard(bookData);
+  updateFilterButtons();
+});
+document.getElementById('filterReadingBtn').addEventListener('click', () => {
+  filterMode = 'reading';
+  if (bookData) renderDashboard(bookData);
+  updateFilterButtons();
+});
+document.getElementById('filterUnreadBtn').addEventListener('click', () => {
+  filterMode = 'unread';
+  if (bookData) renderDashboard(bookData);
+  updateFilterButtons();
+});
+
+// 下载按钮绑定
+// 下载按钮已移除；如需手动下载可直接访问 /api/download/finished 或 /api/download/reading
+
+function updateSyncInfo(ts) {
+  if (!ts) return;
+  const d = new Date(ts);
+  document.getElementById("syncInfo").textContent =
+    `上次同步: ${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+}
+
+function p2(n) { return String(n).padStart(2, "0"); }
+
+// ─── Load cache on startup ───
+(async () => {
+  try {
+    const resp = await fetch("/api/cache");
+    const data = await resp.json();
+    if (data && data.books && data.books.length > 0) {
+      bookData = data;
+      document.getElementById("emptyState").style.display = "none";
+      document.getElementById("dashboard").style.display = "block";
+      renderDashboard(data);
+      updateSyncInfo(data.syncedAt);
+    }
+  } catch {}
+})();
+
+// ─── Helpers ───
+function formatTime(seconds) {
+  if (!seconds) return "0分钟";
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  if (h > 0 && m > 0) return `${h}小时${m}分钟`;
+  if (h > 0) return `${h}小时`;
+  return `${m}分钟`;
+}
+
+function formatHours(seconds) {
+  return (seconds / 3600).toFixed(1);
+}
+
+function ts2date(ts) {
+  if (!ts) return null;
+  const d = new Date(ts * 1000);
+  return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
+}
+
+function ts2month(ts) {
+  if (!ts) return null;
+  const d = new Date(ts * 1000);
+  return `${d.getFullYear()}-${p2(d.getMonth()+1)}`;
+}
+
+function ts2year(ts) {
+  if (!ts) return null;
+  const d = new Date(ts * 1000);
+  return String(d.getFullYear());
+}
+
+// Categorical color slots
+const CATEGORICAL = [
+  "var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)",
+  "var(--series-5)", "var(--series-6)", "var(--series-7)", "var(--series-8)"
+];
+// Raw hex for SVG (light mode fallback)
+const CAT_HEX = ["#2a78d6","#008300","#e87ba4","#eda100","#1baf7a","#eb6834","#4a3aa7","#e34948"];
+const CAT_HEX_DARK = ["#3987e5","#008300","#d55181","#c98500","#199e70","#d95926","#9085e9","#e66767"];
+
+function catColor(i) { return isDark ? CAT_HEX_DARK[i % 8] : CAT_HEX[i % 8]; }
+
+// ─── Tooltip system ───
+const tooltipEl = document.getElementById("tooltip");
+const tooltipTitle = document.getElementById("tooltipTitle");
+const tooltipBody = document.getElementById("tooltipBody");
+
+function showTooltip(e, title, rows) {
+  tooltipTitle.textContent = title;
+  tooltipBody.innerHTML = rows.map(r =>
+    `<div class="tooltip-row"><span class="tooltip-dot" style="background:${r.color}"></span><span>${r.label}</span><span class="tooltip-val">${r.value}</span></div>`
+  ).join("");
+  tooltipEl.classList.add("visible");
+  moveTooltip(e);
+}
+
+function moveTooltip(e) {
+  const x = e.clientX + 12;
+  const y = e.clientY - 10;
+  tooltipEl.style.left = Math.min(x, window.innerWidth - 280) + "px";
+  tooltipEl.style.top = Math.min(y, window.innerHeight - 120) + "px";
+}
+
+function hideTooltip() { tooltipEl.classList.remove("visible"); }
+
+// ─── Dashboard Render ───
+function renderDashboard(data) {
+  const books = data.books || [];
+  const finished = books.filter(b => b.finishReading === 1);
+  const reading = books.filter(b => b.finishReading === 0 && ((b.readingTime || 0) > 0));
+  const unread = books.filter(b => b.finishReading === 0 && ((b.readingTime || 0) === 0));
+  let displayBooks = [];
+  if (filterMode === 'all') displayBooks = [...finished, ...reading, ...unread];
+  else if (filterMode === 'finished') displayBooks = [...finished];
+  else if (filterMode === 'reading') displayBooks = [...reading];
+  else if (filterMode === 'unread') displayBooks = [...unread];
+
+  // KPIs
+  document.getElementById("kpiFinished").textContent = finished.length;
+  document.getElementById("kpiReading").textContent = reading.length;
+  const totalSec = books.reduce((s, b) => s + (b.readingTime || 0), 0);
+  document.getElementById("kpiTotalTime").textContent = formatHours(totalSec);
+  const totalNotes = books.reduce((s, b) => s + (b.markCount || 0) + (b.reviewCount || 0), 0);
+  document.getElementById("kpiNotes").textContent = totalNotes;
+
+  // 将已读和在读合并到展示数据中，以相同方式渲染
+  renderCategoryChart(displayBooks);
+  renderYearTimeline(displayBooks);
+  renderTrendChart(displayBooks);
+  renderTop10Chart(displayBooks);
+  renderYearlyChart(displayBooks);
+
+  // 更新头部筛选按钮数量显示（若存在）
+  try {
+    const allBtn = document.getElementById('filterAllBtn');
+    const finBtn = document.getElementById('filterFinishedBtn');
+    const readBtn = document.getElementById('filterReadingBtn');
+    const unreadBtn = document.getElementById('filterUnreadBtn');
+    if (allBtn) allBtn.textContent = `全部 (${books.length})`;
+    if (finBtn) finBtn.textContent = `已读 (${finished.length})`;
+    if (readBtn) readBtn.textContent = `在读 (${reading.length})`;
+    if (unreadBtn) unreadBtn.textContent = `未读 (${unread.length})`;
+  } catch (e) {}
+}
+
+// ─── Book Display (Timeline / Grid / List) ───
+function renderYearTimeline(books) {
+  const timelineContainer = document.getElementById("yearTimeline");
+  const gridContainer = document.getElementById("bookGrid");
+  const listView = document.getElementById("bookListView");
+
+  // Group books by year (use finishTime when available, otherwise '未知')
+  const yearGroups = {};
+  books.forEach(b => {
+    const y = ts2year(b.finishTime) || "未知";
+    if (!yearGroups[y]) yearGroups[y] = [];
+    yearGroups[y].push(b);
+  });
+
+  const years = Object.keys(yearGroups).sort().reverse();
+
+  if (years.length === 0) {
+    timelineContainer.innerHTML = '<div class="empty-state-text">暂无阅读记录</div>';
+    gridContainer.innerHTML = "";
+    listView.style.display = "none";
+    return;
+  }
+
+  // Hide all first
+  timelineContainer.style.display = "none";
+  gridContainer.style.display = "none";
+  listView.style.display = "none";
+
+  if (currentView === "timeline") {
+    // Timeline view: year rows with horizontal scroll
+    timelineContainer.style.display = "block";
+
+    let html = "";
+    years.forEach(year => {
+      const books = yearGroups[year].sort((a, b) => (b.finishTime || 0) - (a.finishTime || 0));
+      const totalTime = books.reduce((s, b) => s + (b.readingTime || 0), 0);
+      const totalNotes = books.reduce((s, b) => s + (b.markCount || 0) + (b.reviewCount || 0), 0);
+
+      html += `
+        <div class="year-row">
+          <div class="year-row-sidebar">
+            <div class="year-row-label">${year}</div>
+            <div class="year-row-stats">
+              <div class="year-row-stat"><span>读完</span><span>${books.length}本</span></div>
+              <div class="year-row-stat"><span>时长</span><span>${formatHours(totalTime)}h</span></div>
+              <div class="year-row-stat"><span>笔记</span><span>${totalNotes}条</span></div>
+            </div>
+          </div>
+          <div class="year-row-books">
+            ${books.map(book => `
+              <img class="year-book-cover"
+                   src="${book.cover || ''}"
+                   alt="${book.title}"
+                   data-title="${book.title}"
+                   data-author="${book.author || ''}"
+                   data-time="${formatTime(book.readingTime)}"
+                   data-date="${ts2date(book.finishTime) || ''}"
+                   data-notes="${(book.markCount || 0) + (book.reviewCount || 0)}"
+                   loading="lazy"
+                   onerror="this.style.display='none'" />
+            `).join("")}
+          </div>
+        </div>`;
+    });
+
+    timelineContainer.innerHTML = html;
+    addBookTooltips(timelineContainer);
+
+  } else if (currentView === "grid-all") {
+    // Grid view (all): all books in one grid
+    gridContainer.style.display = "grid";
+
+    const sorted = [...books].sort((a, b) => (b.finishTime || 0) - (a.finishTime || 0));
+    gridContainer.innerHTML = sorted.map(book => `
+      <div class="book-grid-item">
+        <img class="book-grid-cover"
+             src="${book.cover || ''}"
+             alt="${book.title}"
+             data-title="${book.title}"
+             data-author="${book.author || ''}"
+             data-time="${formatTime(book.readingTime)}"
+             data-date="${ts2date(book.finishTime) || ''}"
+             data-notes="${(book.markCount || 0) + (book.reviewCount || 0)}"
+             loading="lazy"
+             onerror="this.style.display='none'" />
+        <div class="book-grid-title">${book.title}</div>
+      </div>`).join("");
+
+    addBookTooltips(gridContainer);
+
+  } else if (currentView === "grid-year") {
+    // Grid view (by year): separate sections for each year
+    gridContainer.style.display = "block";
+
+    let html = "";
+    years.forEach(year => {
+      const books = yearGroups[year].sort((a, b) => (b.finishTime || 0) - (a.finishTime || 0));
+      const totalTime = books.reduce((s, b) => s + (b.readingTime || 0), 0);
+      const totalNotes = books.reduce((s, b) => s + (b.markCount || 0) + (b.reviewCount || 0), 0);
+
+      html += `
+        <div style="margin-bottom: 20px;">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--gridline);">
+            <span style="font-size:18px;font-weight:700;color:var(--series-1);">${year}</span>
+            <span style="font-size:12px;color:var(--text-secondary);">读完 ${books.length} 本 · ${formatHours(totalTime)} 小时 · ${totalNotes} 条笔记</span>
+          </div>
+          <div class="book-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:10px;">
+            ${books.map(book => `
+              <div class="book-grid-item">
+                <img class="book-grid-cover"
+                     src="${book.cover || ''}"
+                     alt="${book.title}"
+                     data-title="${book.title}"
+                     data-author="${book.author || ''}"
+                     data-time="${formatTime(book.readingTime)}"
+                     data-date="${ts2date(book.finishTime) || ''}"
+                     data-notes="${(book.markCount || 0) + (book.reviewCount || 0)}"
+                     loading="lazy"
+                     onerror="this.style.display='none'" />
+                <div class="book-grid-title">${book.title}</div>
+              </div>`).join("")}
+          </div>
+        </div>`;
+    });
+
+    gridContainer.innerHTML = html;
+    addBookTooltips(gridContainer);
+
+  } else if (currentView === "list") {
+    // List view: with year tabs filter
+    listView.style.display = "block";
+    renderBookListWithTabs(books, yearGroups, years);
+  }
+}
+
+// List view with year tabs
+function renderBookListWithTabs(books, yearGroups, years) {
+  const tabsEl = document.getElementById("listYearTabs");
+  const listEl = document.getElementById("bookList");
+
+  const allCount = books.length;
+  let tabsHtml = `<button class="year-tab ${selectedYear === 'all' ? 'active' : ''}" data-year="all">全部 <span class="year-tab-count">${allCount}</span></button>`;
+  years.forEach(y => {
+    // 在 "未知" 年份中可能包含正在阅读的书，数量统计保持不变
+    tabsHtml += `<button class="year-tab ${selectedYear === y ? 'active' : ''}" data-year="${y}">${y}年 <span class="year-tab-count">${yearGroups[y].length}</span></button>`;
+  });
+  tabsEl.innerHTML = tabsHtml;
+
+  // Tab click handlers
+  tabsEl.querySelectorAll(".year-tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      selectedYear = tab.dataset.year;
+      tabsEl.querySelectorAll(".year-tab").forEach(t => t.classList.remove("active"));
+      tab.classList.add("active");
+
+      const filtered = selectedYear === "all" ? finished : (yearGroups[selectedYear] || []);
+      renderBookListFiltered(filtered, listEl);
+    });
+  });
+
+  // Render initial list
+  const filtered = selectedYear === "all" ? books.filter(b => {
+    if (filterMode === 'all') return true;
+    if (filterMode === 'finished') return b.finishReading === 1;
+    if (filterMode === 'reading') return b.finishReading !== 1 && (b.progress && b.progress > 0);
+    if (filterMode === 'unread') return b.finishReading !== 1 && !(b.progress && b.progress > 0);
+    return true;
+  }) : (yearGroups[selectedYear] || []);
+  renderBookListFiltered(filtered, listEl);
+}
+
+function renderBookListFiltered(books, listEl) {
+  const sorted = [...books].sort((a, b) => (b.finishTime || 0) - (a.finishTime || 0));
+
+  listEl.innerHTML = sorted.map(book => {
+    const date = ts2date(book.finishTime) || "未知";
+    const time = formatTime(book.readingTime);
+    return `
+      <li class="book-item">
+        <img class="book-cover" src="${book.cover || ''}" alt="${book.title}" onerror="this.style.display='none'" loading="lazy" />
+        <div class="book-info">
+          <div class="book-title">${book.title}</div>
+          <div class="book-author">${book.author || ''}${book.category ? ' · ' + book.category : ''}</div>
+        </div>
+        <div class="book-meta">
+          <div class="book-time">${time}</div>
+          <div class="book-date">${date}</div>
+        </div>
+      </li>`;
+  }).join("");
+}
+
+// Shared tooltip handler for both views
+function addBookTooltips(container) {
+  container.querySelectorAll("img[data-title]").forEach(img => {
+    let tooltip = null;
+
+    img.addEventListener("mouseenter", (e) => {
+      if (!tooltip) {
+        tooltip = document.createElement("div");
+        tooltip.className = "year-book-tooltip";
+        document.body.appendChild(tooltip);
+      }
+
+      tooltip.innerHTML = `
+        <div class="year-book-tooltip-title">${img.dataset.title}</div>
+        <div class="year-book-tooltip-author">${img.dataset.author}</div>
+        <div class="year-book-tooltip-meta">
+          📖 ${img.dataset.time} · 📅 ${img.dataset.date}<br>
+          📝 ${img.dataset.notes} 条笔记
+        </div>`;
+      tooltip.classList.add("show");
+
+      const rect = img.getBoundingClientRect();
+      tooltip.style.left = (rect.right + 8) + "px";
+      tooltip.style.top = (rect.top - 10) + "px";
+    });
+
+    img.addEventListener("mouseleave", () => {
+      if (tooltip) tooltip.classList.remove("show");
+    });
+  });
+}
+
+// ─── Category Bar Chart ───
+function renderCategoryChart(books) {
+  const svg = document.getElementById("chartCategory");
+  const counts = {};
+  books.forEach(b => {
+    const cat = b.category || "未分类";
+    counts[cat] = (counts[cat] || 0) + 1;
+  });
+  const items = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  if (items.length === 0) { svg.innerHTML = ""; return; }
+
+  // 显示前 N 个分类，其余合并为“其他”以避免太长
+  const TOP_N = 10;
+  const top = items.slice(0, TOP_N);
+  const rest = items.slice(TOP_N);
+  if (rest.length > 0) {
+    const restSum = rest.reduce((s, it) => s + it[1], 0);
+    top.push(["其他", restSum]);
+  }
+  const displayItems = top;
+
+  const maxVal = displayItems[0][1];
+  // Fixed dimensions - simple horizontal bar chart
+  // 增加左侧留白和标签宽度，避免首字被裁剪
+  const margin = { top: 10, right: 20, bottom: 10, left: 24 };
+  const W = 700, H = displayItems.length * 35 + 20;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+  const barH = 28;
+  const gap = 7;
+  const labelW = 140;
+  const valueW = 40;
+
+  let html = "";
+
+  // 截断过长的分类标签
+  const truncate = (s, n=20) => s.length > n ? s.slice(0,n-1) + '…' : s;
+
+  displayItems.forEach((item, i) => {
+    const [cat, count] = item;
+    const y = margin.top + i * (barH + gap);
+    const barW = ((count / maxVal) * (W - margin.left - margin.right - labelW - valueW));
+    const color = catColor(i);
+
+    // Background bar (gray)
+    html += `<rect x="${margin.left + labelW}" y="${y}" width="${W - margin.left - margin.right - labelW - valueW}" height="${barH}" rx="4" fill="var(--surface-2)" />`;
+
+    // Value bar
+    html += `<rect x="${margin.left + labelW}" y="${y}" width="${barW}" height="${barH}" rx="4" fill="${color}" class="bar-hover"
+      onmousemove="showTooltip(event,'${cat}',[{color:'${color}',label:'已读',value:'${count} 本'}]);moveTooltip(event)"
+      onmouseleave="hideTooltip()" />`;
+
+    // Category label on left
+    html += `<text x="${margin.left + labelW - 8}" y="${y + barH/2}" dominant-baseline="middle" text-anchor="end" fill="var(--text-primary)" font-size="14" font-weight="500">${truncate(cat,18)}</text>`;
+
+    // Count on right of bar
+    html += `<text x="${margin.left + labelW + barW + 8}" y="${y + barH/2}" dominant-baseline="middle" fill="var(--text-primary)" font-size="14" font-weight="600">${count}</text>`;
+  });
+
+  svg.innerHTML = html;
+  document.getElementById("legendCategory").innerHTML = "";
+}
+
+// ─── Monthly Trend Line Chart ───
+function renderTrendChart(books) {
+  const svg = document.getElementById("chartTrend");
+  const monthData = {};
+  books.forEach(b => {
+    const m = ts2month(b.finishTime);
+    if (m) monthData[m] = (monthData[m] || 0) + (b.readingTime || 0);
+  });
+  const months = Object.keys(monthData).sort();
+  if (months.length === 0) {
+    svg.innerHTML = '<text x="250" y="140" text-anchor="middle" class="axis-text">暂无数据</text>';
+    return;
+  }
+
+  const values = months.map(m => monthData[m] / 3600);
+  const maxVal = Math.max(...values, 0.1);
+
+  const margin = { top: 16, right: 20, bottom: 36, left: 48 };
+  const W = 500, H = 280;
+  const plotW = W - margin.left - margin.right;
+  const plotH = H - margin.top - margin.bottom;
+
+  const xStep = months.length > 1 ? plotW / (months.length - 1) : plotW;
+  const toX = i => margin.left + (months.length > 1 ? i * xStep : plotW / 2);
+  const toY = v => margin.top + plotH - (v / maxVal) * plotH;
+
+  let html = "";
+
+  // Gridlines
+  const gridSteps = 4;
+  for (let i = 0; i <= gridSteps; i++) {
+    const y = margin.top + (plotH / gridSteps) * i;
+    html += `<line x1="${margin.left}" y1="${y}" x2="${margin.left + plotW}" y2="${y}" stroke="var(--gridline)" stroke-width="1" />`;
+    const val = (maxVal * (1 - i / gridSteps)).toFixed(1);
+    html += `<text x="${margin.left - 8}" y="${y}" dominant-baseline="middle" text-anchor="end" class="axis-text">${val}h</text>`;
+  }
+
+  // Area fill
+  if (values.length > 1) {
+    let path = `M${toX(0)},${toY(values[0])}`;
+    for (let i = 1; i < values.length; i++) path += ` L${toX(i)},${toY(values[i])}`;
+    path += ` L${toX(values.length - 1)},${margin.top + plotH} L${toX(0)},${margin.top + plotH} Z`;
+    html += `<path d="${path}" fill="${catColor(0)}" opacity="0.1" />`;
+  }
+
+  // Line
+  if (values.length > 1) {
+    let path = `M${toX(0)},${toY(values[0])}`;
+    for (let i = 1; i < values.length; i++) path += ` L${toX(i)},${toY(values[i])}`;
+    html += `<path d="${path}" fill="none" stroke="${catColor(0)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />`;
+  }
+
+  // Dots & labels
+  values.forEach((v, i) => {
+    const cx = toX(i), cy = toY(v);
+    html += `<circle cx="${cx}" cy="${cy}" r="4" fill="${catColor(0)}" stroke="var(--surface-1)" stroke-width="2" class="bar-hover"
+      onmousemove="showTooltip(event,'${months[i]}',[{color:'${catColor(0)}',label:'阅读时长',value:'${v.toFixed(1)} 小时'}]);moveTooltip(event)"
+      onmouseleave="hideTooltip()" />`;
+  });
+
+  // X axis labels (show every Nth)
+  const labelStep = Math.max(1, Math.floor(months.length / 6));
+  months.forEach((m, i) => {
+    if (i % labelStep === 0 || i === months.length - 1) {
+      html += `<text x="${toX(i)}" y="${margin.top + plotH + 18}" text-anchor="middle" class="axis-text">${m.slice(2)}</text>`;
+    }
+  });
+
+  svg.innerHTML = html;
+}
+
+// ─── Top 10 Bar Chart ───
+function renderTop10Chart(books) {
+  const svg = document.getElementById("chartTop10");
+  const sorted = [...books].sort((a, b) => (b.readingTime || 0) - (a.readingTime || 0)).slice(0, 10);
+  if (sorted.length === 0) { svg.innerHTML = ""; return; }
+
+  const maxTime = Math.max(...sorted.map(b => b.readingTime || 0), 1);
+  const margin = { top: 10, right: 60, bottom: 10, left: 16 };
+  const W = 500, H = 340;
+  const plotW = W - margin.left - margin.right;
+  const barH = 26;
+  const gap = 6;
+
+  let html = "";
+  sorted.forEach((book, i) => {
+    const y = margin.top + i * (barH + gap);
+    const w = ((book.readingTime || 0) / maxTime) * plotW;
+    const color = catColor(0);
+
+    html += `<rect class="bar-hover" x="${margin.left}" y="${y}" width="${w}" height="${barH}" rx="4" fill="${color}"
+      onmousemove="showTooltip(event,'${book.title.replace(/'/g,"\\'")}',[{color:'${color}',label:'阅读时长',value:'${formatTime(book.readingTime)}'},{color:'${catColor(2)}',label:'作者',value:'${(book.author||"").replace(/'/g,"\\'")}'}]);moveTooltip(event)"
+      onmouseleave="hideTooltip()" />`;
+    // Title
+    const shortTitle = book.title.length > 12 ? book.title.slice(0, 12) + "…" : book.title;
+    html += `<text x="${margin.left + 8}" y="${y + barH / 2}" dominant-baseline="middle" fill="#fff" font-size="12" font-weight="500">${shortTitle}</text>`;
+    // Value
+    html += `<text x="${margin.left + w + 8}" y="${y + barH / 2}" dominant-baseline="middle" class="axis-text" font-weight="600">${formatHours(book.readingTime)}h</text>`;
+  });
+
+  svg.innerHTML = html;
+}
+
+// ─── Yearly Column Chart ───
+function renderYearlyChart(books) {
+  const svg = document.getElementById("chartYearly");
+  const yearData = {};
+  const yearTime = {};
+  books.forEach(b => {
+    const y = ts2year(b.finishTime);
+    if (y) {
+      yearData[y] = (yearData[y] || 0) + 1;
+      yearTime[y] = (yearTime[y] || 0) + (b.readingTime || 0);
+    }
+  });
+  const years = Object.keys(yearData).sort();
+  if (years.length === 0) {
+    svg.innerHTML = '<text x="250" y="140" text-anchor="middle" class="axis-text">暂无数据</text>';
+    return;
+  }
+
+  const counts = years.map(y => yearData[y]);
+  const maxVal = Math.max(...counts, 1);
+
+  const margin = { top: 16, right: 20, bottom: 36, left: 40 };
+  const W = 500, H = 280;
+  const plotW = W - margin.left - margin.right;
+  const plotH = H - margin.top - margin.bottom;
+  const barW = Math.min(36, (plotW / years.length) - 8);
+  const barGap = (plotW - barW * years.length) / (years.length + 1);
+
+  let html = "";
+
+  // Gridlines
+  const gridSteps = 4;
+  for (let i = 0; i <= gridSteps; i++) {
+    const y = margin.top + (plotH / gridSteps) * i;
+    html += `<line x1="${margin.left}" y1="${y}" x2="${margin.left + plotW}" y2="${y}" stroke="var(--gridline)" stroke-width="1" />`;
+    const val = Math.round(maxVal * (1 - i / gridSteps));
+    html += `<text x="${margin.left - 8}" y="${y}" dominant-baseline="middle" text-anchor="end" class="axis-text">${val}</text>`;
+  }
+
+  // Bars
+  years.forEach((year, i) => {
+    const x = margin.left + barGap + i * (barW + barGap);
+    const h = (counts[i] / maxVal) * plotH;
+    const y = margin.top + plotH - h;
+    const color = catColor(0);
+
+    html += `<rect class="bar-hover" x="${x}" y="${y}" width="${barW}" height="${h}" rx="4" fill="${color}"
+      onmousemove="showTooltip(event,'${year}',[{color:'${color}',label:'读完',value:'${counts[i]} 本'},{color:'${catColor(4)}',label:'阅读时长',value:'${formatHours(yearTime[year])} 小时'}]);moveTooltip(event)"
+      onmouseleave="hideTooltip()" />`;
+    // Value on top
+    html += `<text x="${x + barW / 2}" y="${y - 5}" text-anchor="middle" class="axis-text" font-weight="600">${counts[i]}</text>`;
+    // Year label
+    html += `<text x="${x + barW / 2}" y="${margin.top + plotH + 18}" text-anchor="middle" class="axis-text">${year}</text>`;
+  });
+
+  // Y axis label
+  html += `<text x="14" y="${margin.top + plotH / 2}" text-anchor="middle" class="axis-label" transform="rotate(-90,14,${margin.top + plotH / 2})">本</text>`;
+
+  svg.innerHTML = html;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "weread-dashboard",
+  "version": "1.0.0",
+  "description": "微信读书阅读数据统计前端页面",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": ["weread", "reading-stats"],
+  "license": "MIT"
+}
